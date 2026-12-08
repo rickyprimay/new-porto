@@ -1,53 +1,50 @@
 import { useEffect, useState } from "react";
 
-const SECTION_IDS = ["hero", "about", "experience", "projects", "cv", "contact"];
+const SECTION_IDS = ["hero", "about", "experience", "projects", "skills", "contact"] as const;
 
-export function useActiveSection() {
+export function useActiveSection(): string {
   const [activeSection, setActiveSection] = useState<string>("hero");
 
   useEffect(() => {
-    let timeoutId: number | null = null;
+    let rafId: number | null = null;
 
     const checkActiveSection = () => {
       const scrollY = window.scrollY;
       const viewportHeight = window.innerHeight;
       const docHeight = document.documentElement.scrollHeight;
 
-      if (scrollY + viewportHeight >= docHeight - 10) {
+      if (scrollY + viewportHeight >= docHeight - 16) {
         setActiveSection(SECTION_IDS[SECTION_IDS.length - 1]);
         return;
       }
 
-      const viewportMiddle = scrollY + (viewportHeight / 3);
-
+      const probeY = scrollY + viewportHeight * 0.35;
       for (const id of SECTION_IDS) {
         const element = document.getElementById(id);
-        if (element) {
-          const offsetTop = element.offsetTop;
-          const offsetBottom = offsetTop + element.offsetHeight;
-
-          if (viewportMiddle >= offsetTop && viewportMiddle < offsetBottom) {
-            setActiveSection(id);
-            break;
-          }
+        if (!element) continue;
+        const top = element.offsetTop;
+        const bottom = top + element.offsetHeight;
+        if (probeY >= top && probeY < bottom) {
+          setActiveSection(id);
+          return;
         }
       }
     };
 
     const handleScroll = () => {
-      if (timeoutId) return;
-      timeoutId = window.setTimeout(() => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
         checkActiveSection();
-        timeoutId = null;
-      }, 50);
+        rafId = null;
+      });
     };
 
-    window.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     checkActiveSection();
 
     return () => {
       window.removeEventListener("scroll", handleScroll);
-      if (timeoutId) window.clearTimeout(timeoutId);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
     };
   }, []);
 

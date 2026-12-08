@@ -1,57 +1,79 @@
-import { motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import type { ExperienceEntry } from "~/data/experiences";
-import { slideInScale } from "~/utils/motion";
+import { easeOutExpo } from "~/utils/motion";
 
 interface ExperienceCardProps {
   experience: ExperienceEntry;
-  index: number;
+  expanded: boolean;
+  onToggle: () => void;
 }
 
-export function ExperienceCard({ experience, index }: ExperienceCardProps) {
+export function ExperienceCard({
+  experience,
+  expanded,
+  onToggle,
+}: ExperienceCardProps) {
+  const prefersReducedMotion = useReducedMotion() ?? false;
+
   return (
-    <motion.div
-      className="exp-card"
-      variants={slideInScale}
-    >
-      <div className="exp-card__timeline-dot">
-        <div className="exp-card__timeline-dot-ping" />
-      </div>
-      <div className="exp-card__content">
-        <div className="exp-card__header">
-          <div>
-            <h3 className="exp-card__role">{experience.role}</h3>
-            <p className="exp-card__company">{experience.company}</p>
-            {/* Location & work mode */}
-            {(experience.location || experience.workMode) && (
-              <p className="exp-card__meta">
-                {experience.location && <span>{experience.location}</span>}
-                {experience.location && experience.workMode && <span className="exp-card__dot">·</span>}
-                {experience.workMode && (
-                  <span className="exp-card__work-mode">{experience.workMode}</span>
-                )}
-              </p>
-            )}
-          </div>
-          <span className="exp-card__period">{experience.period}</span>
+    <article className={`exp-row ${expanded ? "exp-row--expanded" : ""}`}>
+      <button
+        type="button"
+        className="exp-row__trigger"
+        data-cursor={expanded ? "Less" : "Read"}
+        onClick={onToggle}
+        aria-expanded={expanded}
+      >
+        <div className="exp-row__primary">
+          <h3 className="exp-row__role">{experience.role}</h3>
+          <p className="exp-row__company">{experience.company}</p>
         </div>
-        <p className="exp-card__description">{experience.description}</p>
-        <ul className="exp-card__highlights">
-          {experience.highlights.map((highlight, i) => (
-            <li key={i} className="exp-card__highlight">
-              {highlight}
-            </li>
-          ))}
-        </ul>
-        {experience.techStack && (
-          <div className="exp-card__tech">
-            {experience.techStack.map((tech) => (
-              <span key={tech} className="exp-card__tech-tag">
-                {tech}
-              </span>
-            ))}
-          </div>
+
+        <div className="exp-row__meta">
+          <span className="exp-row__period tabular-nums">{experience.period}</span>
+          {(experience.location || experience.workMode) && (
+            <span className="exp-row__location">
+              {experience.location}
+              {experience.location && experience.workMode ? " · " : ""}
+              {experience.workMode ?? ""}
+            </span>
+          )}
+        </div>
+
+        <span className="exp-row__toggle" aria-hidden="true">
+          {expanded ? "Less" : "Details"}
+        </span>
+      </button>
+
+      <AnimatePresence initial={false}>
+        {expanded && (
+          <motion.div
+            className="exp-row__details"
+            initial={prefersReducedMotion ? false : { opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, height: 0 }}
+            transition={{ duration: 0.28, ease: easeOutExpo }}
+          >
+            <div className="exp-row__details-inner">
+              <p className="exp-row__description">{experience.description}</p>
+
+              <ul className="exp-row__highlights">
+                {experience.highlights.map((highlight, i) => (
+                  <li key={i} className="exp-row__highlight">
+                    {highlight}
+                  </li>
+                ))}
+              </ul>
+
+              {experience.techStack && experience.techStack.length > 0 && (
+                <p className="exp-row__stack">
+                  {experience.techStack.join(" · ")}
+                </p>
+              )}
+            </div>
+          </motion.div>
         )}
-      </div>
-    </motion.div>
+      </AnimatePresence>
+    </article>
   );
 }

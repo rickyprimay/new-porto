@@ -1,68 +1,66 @@
-import { useRef } from "react";
-import { motion, useScroll, useTransform } from "framer-motion";
-import { ParallaxSection } from "~/components/ParallaxSection";
-import { Container } from "~/components/Container";
-import { ExperienceCard } from "./ExperienceCard";
+import { useRef, useState } from "react";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { SplitTextReveal } from "~/components/Motion/SplitTextReveal";
 import { experiences } from "~/data/experiences";
-import { useInView } from "~/hooks/useInView";
-import { staggerContainer, fadeInUp } from "~/utils/motion";
+import { ExperienceCard } from "./ExperienceCard";
+import { revealUp, staggerSection } from "~/utils/motion";
 import "./WorkExperience.css";
 
 export function WorkExperience() {
-  const { ref, inView } = useInView({ threshold: 0.1, triggerOnce: true });
-  const sectionRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const prefersReducedMotion = useReducedMotion() ?? false;
+  const [expandedId, setExpandedId] = useState<string>(experiences[0]?.id ?? "");
 
   const { scrollYProgress } = useScroll({
     target: sectionRef,
     offset: ["start end", "end start"],
   });
 
-  // Timeline line draws as you scroll through the section
-  const timelineScaleY = useTransform(scrollYProgress, [0.1, 0.9], [0, 1]);
-  // Heading parallax: drifts up slightly slower
-  const headingY = useTransform(scrollYProgress, [0, 1], ["30px", "-40px"]);
+  const ledgerProgress = useTransform(scrollYProgress, [0.1, 0.85], [0, 1]);
+
+  const handleToggle = (id: string) => {
+    setExpandedId((prev) => (prev === id ? "" : id));
+  };
 
   return (
-    <ParallaxSection id="experience" background="gradient" showOrbs>
-      <Container>
-        <div ref={sectionRef}>
-          <motion.div
-            ref={ref}
-            className="work-exp"
-            variants={staggerContainer}
-            initial="hidden"
-            animate={inView ? "visible" : "hidden"}
-          >
-            <motion.div style={{ y: headingY }}>
-              <motion.p className="work-exp__label" variants={fadeInUp}>
-                Career Journey
-              </motion.p>
-
-              <motion.h2 className="work-exp__heading" variants={fadeInUp}>
-                Work Experience
-              </motion.h2>
-
-              <motion.p className="work-exp__subtitle" variants={fadeInUp}>
-                A timeline of my professional journey, building products and growing as an engineer.
-              </motion.p>
-            </motion.div>
-
-            <div className="work-exp__timeline">
-              {/* Animated timeline line that draws on scroll */}
+    <section id="experience" ref={sectionRef} className="section-shell">
+      <div className="section-container">
+        <motion.div
+          className="experience"
+          variants={staggerSection}
+          initial={prefersReducedMotion ? false : "hidden"}
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.1 }}
+        >
+          <motion.div className="experience__intro" variants={revealUp}>
+            <SplitTextReveal
+              text="Production engineering across banking, social apps, and web platforms"
+              as="h2"
+              className="section-heading experience__heading"
+            />
+            <p className="experience__summary">
+              Delivering microfrontends, cross-platform mobile releases on App Store and Google Play, and scalable API architectures.
+            </p>
+            <div className="experience__meter" aria-hidden="true">
               <motion.div
-                className="work-exp__timeline-line"
-                style={{
-                  scaleY: timelineScaleY,
-                  transformOrigin: "top",
-                }}
+                className="experience__meter-fill"
+                style={prefersReducedMotion ? undefined : { scaleX: ledgerProgress }}
               />
-              {experiences.map((exp, index) => (
-                <ExperienceCard key={exp.id} experience={exp} index={index} />
-              ))}
             </div>
           </motion.div>
-        </div>
-      </Container>
-    </ParallaxSection>
+
+          <div className="experience__ledger">
+            {experiences.map((exp, index) => (
+              <ExperienceCard
+                key={`${exp.id}-${index}`}
+                experience={exp}
+                expanded={expandedId === exp.id}
+                onToggle={() => handleToggle(exp.id)}
+              />
+            ))}
+          </div>
+        </motion.div>
+      </div>
+    </section>
   );
 }

@@ -1,62 +1,144 @@
-import { motion } from "framer-motion";
+import { useRef } from "react";
+import { motion, useMotionValue, useReducedMotion, useSpring } from "framer-motion";
 import type { ProjectEntry } from "~/data/projects";
-import { scaleIn } from "~/utils/motion";
+import { revealFast } from "~/utils/motion";
 
 interface ProjectCardProps {
   project: ProjectEntry;
+  variant: "featured" | "compact";
+  reversed?: boolean;
+  onInspect: (project: ProjectEntry) => void;
 }
 
-export function ProjectCard({ project }: ProjectCardProps) {
+export function ProjectCard({
+  project,
+  variant,
+  reversed = false,
+  onInspect,
+}: ProjectCardProps) {
+  const mediaRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const prefersReducedMotion = useReducedMotion() ?? false;
+
+  const rotateX = useMotionValue(0);
+  const rotateY = useMotionValue(0);
+  const smoothRotateX = useSpring(rotateX, { stiffness: 220, damping: 24 });
+  const smoothRotateY = useSpring(rotateY, { stiffness: 220, damping: 24 });
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (prefersReducedMotion || !mediaRef.current) return;
+    const rect = mediaRef.current.getBoundingClientRect();
+    const px = ((e.clientX - rect.left) / rect.width) * 100;
+    const py = ((e.clientY - rect.top) / rect.height) * 100;
+    const nx = px / 100 - 0.5;
+    const ny = py / 100 - 0.5;
+    rotateY.set(nx * 7);
+    rotateX.set(-ny * 7);
+    if (frameRef.current) {
+      frameRef.current.style.setProperty("--sheen-x", `${px.toFixed(1)}%`);
+      frameRef.current.style.setProperty("--sheen-y", `${py.toFixed(1)}%`);
+    }
+  };
+
+  const handleMouseLeave = () => {
+    rotateX.set(0);
+    rotateY.set(0);
+  };
+
   return (
-    <motion.article className="project-card" variants={scaleIn}>
+    <motion.article
+      className={`project-item project-item--${variant} ${reversed ? "project-item--reversed" : ""}`}
+      variants={revealFast}
+      initial={prefersReducedMotion ? false : "hidden"}
+      whileInView="visible"
+      viewport={{ once: true, amount: 0.14 }}
+    >
       {project.image && (
-        <div className="project-card__image-wrapper">
-          <img
-            src={project.image}
-            alt={project.title}
-            className="project-card__image"
-            loading="lazy"
-          />
-          <div className="project-card__image-overlay" />
+        <div
+          ref={mediaRef}
+          className="project-item__media-stage"
+          onMouseMove={handleMouseMove}
+          onMouseLeave={handleMouseLeave}
+          data-cursor="Inspect"
+          data-cursor-variant="media"
+        >
+          <motion.div
+            ref={frameRef}
+            className="project-item__media-frame"
+            style={
+              prefersReducedMotion
+                ? undefined
+                : { rotateX: smoothRotateX, rotateY: smoothRotateY }
+            }
+          >
+            <button
+              type="button"
+              onClick={() => onInspect(project)}
+              aria-label={`Inspect ${project.title}`}
+              className="project-item__media-link"
+            >
+              <img
+                src={project.image}
+                alt={project.title}
+                className="project-item__image"
+                loading="lazy"
+              />
+              <span className="project-item__sheen" aria-hidden="true" />
+            </button>
+          </motion.div>
         </div>
       )}
 
-      {/* Color accent bar */}
-      <div className="project-card__accent" />
+      <div className="project-item__body">
+        <p className="project-item__category">{project.category}</p>
 
-      <div className="project-card__body">
-        <div className="project-card__header">
-          <h3 className="project-card__title">{project.title}</h3>
-          <div className="project-card__badges">
-            {project.featured && <span className="project-card__badge project-card__badge--featured">Featured</span>}
-            <span className="project-card__badge project-card__badge--category">{project.category}</span>
-          </div>
-        </div>
+        <h3 className="project-item__title">
+          <button
+            type="button"
+            className="project-item__title-btn"
+            data-cursor="Inspect"
+            onClick={() => onInspect(project)}
+          >
+            {project.title}
+          </button>
+        </h3>
 
-        <p className="project-card__description">{project.description}</p>
+        <p className="project-item__description">{project.description}</p>
 
-        <div className="project-card__tech">
-          {project.techStack.map((tech) => (
-            <span key={tech} className="project-card__tech-tag">
-              {tech}
-            </span>
-          ))}
-        </div>
+        <p className="project-item__stack">{project.techStack.join(" · ")}</p>
 
-        <div className="project-card__links">
+        <div className="project-item__links">
+          <button
+            type="button"
+            className="link-inline"
+            onClick={() => onInspect(project)}
+          >
+            <span>Inspect Case</span>
+          </button>
+
           {project.liveUrl && (
             <a
               href={project.liveUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="project-card__link"
+              className="link-inline"
+              data-cursor="Open"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                <polyline points="15 3 21 3 21 9" />
-                <line x1="10" y1="14" x2="21" y2="3" />
+              <span>Live Release</span>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M7 17L17 7" />
+                <path d="M7 7h10v10" />
               </svg>
-              Live Demo
             </a>
           )}
           {project.githubUrl && (
@@ -64,12 +146,24 @@ export function ProjectCard({ project }: ProjectCardProps) {
               href={project.githubUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="project-card__link"
+              className="link-inline"
+              data-cursor="Open"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
+              <span>Source Code</span>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M7 17L17 7" />
+                <path d="M7 7h10v10" />
               </svg>
-              GitHub
             </a>
           )}
         </div>

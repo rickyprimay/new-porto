@@ -1,26 +1,35 @@
-import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { useActiveSection, SECTION_IDS } from "~/hooks/useActiveSection";
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion, useScroll, useSpring } from "framer-motion";
+import { Magnetic } from "~/components/Motion/Magnetic";
+import { useActiveSection } from "~/hooks/useActiveSection";
+import { easeOutExpo, uiSpring } from "~/utils/motion";
 import "./Navbar.css";
 
 const NAV_ITEMS = [
-  { id: "hero", label: "Home" },
   { id: "about", label: "About" },
   { id: "experience", label: "Experience" },
-  { id: "projects", label: "Projects" },
-  { id: "cv", label: "CV" },
+  // { id: "projects", label: "Projects" },
+  { id: "skills", label: "Skills" },
   { id: "contact", label: "Contact" },
-];
+] as const;
 
 export function Navbar() {
   const activeSection = useActiveSection();
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, {
+    stiffness: 240,
+    damping: 32,
+    restDelta: 0.001,
+  });
+
   useEffect(() => {
     const handleScroll = () => {
-      setScrolled(window.scrollY > 50);
+      setScrolled(window.scrollY > 40);
     };
+    handleScroll();
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
@@ -34,76 +43,112 @@ export function Navbar() {
   };
 
   return (
-    <motion.nav
-      className={`navbar ${scrolled ? "navbar--scrolled" : ""}`}
-      initial={{ y: -100 }}
-      animate={{ y: 0 }}
-      transition={{ duration: 0.6, ease: "easeOut" }}
-    >
+    <header className={`navbar ${scrolled ? "navbar--scrolled" : ""}`}>
       <div className="navbar__inner">
-        <button
-          className="navbar__logo"
-          onClick={() => handleNavClick("hero")}
-          aria-label="Go to top"
-        >
-          <svg className="navbar__logo-icon" width="24" height="24" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect width="32" height="32" rx="7" fill="#050508"/>
-            <defs>
-              <linearGradient id="nav-g" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#6366f1"/>
-                <stop offset="50%" stopColor="#8b5cf6"/>
-                <stop offset="100%" stopColor="#a78bfa"/>
-              </linearGradient>
-            </defs>
-            <path d="M7 10l6 6-6 6" stroke="url(#nav-g)" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"/>
-            <line x1="17" y1="22" x2="25" y2="22" stroke="url(#nav-g)" strokeWidth="2.8" strokeLinecap="round"/>
-          </svg>
-          <span>rickyprimay</span>
-        </button>
+        <Magnetic strength={0.2}>
+          <button
+            type="button"
+            className="navbar__brand"
+            onClick={() => handleNavClick("hero")}
+            aria-label="Ricky Primayuda Putra, scroll to top"
+          >
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 32 32"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
+            >
+              <rect
+                x="1"
+                y="1"
+                width="30"
+                height="30"
+                rx="6"
+                stroke="currentColor"
+                strokeOpacity="0.24"
+                strokeWidth="1.5"
+              />
+              <path
+                d="M9 11L15 16L9 21"
+                stroke="#c9f73a"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <line
+                x1="17"
+                y1="21"
+                x2="23"
+                y2="21"
+                stroke="#f2efe9"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+              />
+            </svg>
+            <span>rickyprimay</span>
+          </button>
+        </Magnetic>
 
-        {/* Desktop Nav */}
-        <ul className="navbar__links">
-          {NAV_ITEMS.map((item) => (
-            <li key={item.id}>
-              <button
-                className={`navbar__link ${activeSection === item.id ? "navbar__link--active" : ""}`}
-                onClick={() => handleNavClick(item.id)}
-              >
-                {item.label}
-                {activeSection === item.id && (
-                  <motion.div
-                    className="navbar__link-indicator"
-                    layoutId="activeIndicator"
-                    transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                  />
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <nav aria-label="Primary">
+          <ul className="navbar__links">
+            {NAV_ITEMS.map((item) => {
+              const isActive = activeSection === item.id;
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    className={`navbar__link ${isActive ? "navbar__link--active" : ""}`}
+                    onClick={() => handleNavClick(item.id)}
+                  >
+                    <span>{item.label}</span>
+                    {isActive && (
+                      <motion.span
+                        layoutId="navActiveBar"
+                        className="navbar__active-bar"
+                        transition={uiSpring}
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+
         <button
+          type="button"
           className={`navbar__hamburger ${mobileMenuOpen ? "navbar__hamburger--open" : ""}`}
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+          onClick={() => setMobileMenuOpen((open) => !open)}
+          aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
           aria-expanded={mobileMenuOpen}
         >
           <span />
           <span />
-          <span />
         </button>
       </div>
+
+      <motion.div
+        className="navbar__progress"
+        style={{ scaleX }}
+        aria-hidden="true"
+      />
+
       <AnimatePresence>
         {mobileMenuOpen && (
           <motion.div
             className="navbar__mobile-menu"
-            initial={{ opacity: 0, y: -20 }}
+            initial={{ opacity: 0, y: -12 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            transition={{ duration: 0.3 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.22, ease: easeOutExpo }}
           >
             {NAV_ITEMS.map((item) => (
               <button
                 key={item.id}
+                type="button"
                 className={`navbar__mobile-link ${activeSection === item.id ? "navbar__mobile-link--active" : ""}`}
                 onClick={() => handleNavClick(item.id)}
               >
@@ -113,6 +158,6 @@ export function Navbar() {
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.nav>
+    </header>
   );
 }

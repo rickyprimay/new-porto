@@ -1,106 +1,121 @@
-import { useRef } from "react";
-import { motion, useScroll, useTransform } from "framer-motion";
-import { ParallaxSection } from "~/components/ParallaxSection";
-import { Container } from "~/components/Container";
+import { useCallback, useRef } from "react";
+import { motion, useMotionValue, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { Magnetic } from "~/components/Motion/Magnetic";
+import { SplitTextReveal } from "~/components/Motion/SplitTextReveal";
 import { profile } from "~/data/profile";
-import { useInView } from "~/hooks/useInView";
-import { staggerContainer, fadeInUp, fadeInLeft, fadeInRight } from "~/utils/motion";
+import { easeOutExpo, revealUp, staggerSection } from "~/utils/motion";
+import { AboutGreeting } from "./AboutGreeting";
 import "./About.css";
 
 export function About() {
-  const { ref, inView } = useInView({ threshold: 0.2, triggerOnce: true });
-  const sectionRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const prefersReducedMotion = useReducedMotion() ?? false;
+  const pointerMotionX = useMotionValue(0);
+  const pointerMotionY = useMotionValue(0);
 
   const { scrollYProgress } = useScroll({
     target: sectionRef,
     offset: ["start end", "end start"],
   });
 
-  // Differential parallax speeds for each column
-  const imageY = useTransform(scrollYProgress, [0, 1], ["40px", "-60px"]);
-  const imageScale = useTransform(scrollYProgress, [0, 0.5, 1], [0.95, 1, 0.98]);
-  const bioX = useTransform(scrollYProgress, [0, 1], ["-20px", "15px"]);
-  const skillsX = useTransform(scrollYProgress, [0, 1], ["20px", "-15px"]);
-  const orbY = useTransform(scrollYProgress, [0, 1], ["50px", "-80px"]);
-  const orbScale = useTransform(scrollYProgress, [0, 0.5, 1], [0.8, 1.2, 0.9]);
+  const portraitY = useTransform(scrollYProgress, [0, 1], [24, -24]);
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      if (e.pointerType !== "mouse") return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      pointerMotionX.set(((e.clientX - rect.left) / rect.width) * 2 - 1);
+      pointerMotionY.set(((e.clientY - rect.top) / rect.height) * 2 - 1);
+    },
+    [pointerMotionX, pointerMotionY]
+  );
+
+  const handlePointerLeave = useCallback(() => {
+    pointerMotionX.set(0);
+    pointerMotionY.set(0);
+  }, [pointerMotionX, pointerMotionY]);
 
   return (
-    <ParallaxSection id="about" background="secondary" showOrbs>
-      <Container>
-        <div ref={sectionRef}>
-          <motion.div
-            ref={ref}
-            className="about"
-            variants={staggerContainer}
-            initial="hidden"
-            animate={inView ? "visible" : "hidden"}
-          >
-            <motion.p className="about__label" variants={fadeInUp}>
-              About Me
-            </motion.p>
-
-            <motion.h2 className="about__heading" variants={fadeInUp}>
-              Passionate about building
-              <br />
-              <span className="about__heading-accent">digital experiences</span>
-            </motion.h2>
-
-            <div className="about__grid">
-              {/* Image with parallax */}
-              <motion.div
-                className="about__image-wrapper"
-                variants={fadeInLeft}
-                style={{ y: imageY, scale: imageScale }}
-              >
-                <div className="about__image-frame">
-                  <img
-                    src={profile.aboutImage}
-                    alt={profile.name}
-                    className="about__image"
-                  />
-                  <div className="about__image-border" />
-                </div>
-                {/* Floating orb behind image */}
-                <motion.div
-                  className="about__orb"
-                  style={{ y: orbY, scale: orbScale }}
-                  aria-hidden="true"
-                />
-              </motion.div>
-
-              {/* Bio with horizontal drift */}
-              <motion.div
-                className="about__bio"
-                variants={fadeInUp}
-                style={{ x: bioX }}
-              >
-                <p>{profile.bio}</p>
-                <p className="about__philosophy">{profile.philosophy}</p>
-              </motion.div>
-
-              {/* Skills with opposite horizontal drift */}
-              <motion.div
-                className="about__skills"
-                variants={fadeInRight}
-                style={{ x: skillsX }}
-              >
-                {profile.skills.map((category) => (
-                  <div key={category.category} className="about__skill-group">
-                    <h3 className="about__skill-category">{category.category}</h3>
-                    <div className="about__skill-tags">
-                      {category.items.map((skill) => (
-                        <span key={skill} className="about__skill-tag">
-                          {skill}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </motion.div>
+    <section
+      id="about"
+      ref={sectionRef}
+      className="section-shell section-shell--alt"
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+    >
+      <div className="section-container">
+        <motion.div
+          className="about"
+          variants={staggerSection}
+          initial={prefersReducedMotion ? false : "hidden"}
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.18 }}
+        >
+          <motion.div className="about__media" variants={revealUp}>
+            <motion.div
+              className="about__portrait-frame"
+              initial={prefersReducedMotion ? false : { clipPath: "inset(8% 0% 8% 0%)", opacity: 0.7 }}
+              whileInView={{ clipPath: "inset(0% 0% 0% 0%)", opacity: 1 }}
+              viewport={{ once: true, amount: 0.25 }}
+              transition={{ duration: 0.85, ease: easeOutExpo }}
+              style={prefersReducedMotion ? undefined : { y: portraitY }}
+            >
+              <img
+                src={profile.profileImage}
+                alt={profile.name}
+                className="about__portrait"
+                loading="lazy"
+              />
+            </motion.div>
+            <div className="about__caption">
+              <span>{profile.title}</span>
+              <span className="tabular-nums">Indonesia</span>
             </div>
           </motion.div>
-        </div>
-      </Container>
-    </ParallaxSection>
+
+          <motion.div className="about__content" variants={revealUp}>
+            <SplitTextReveal
+              text="Engineering systems where clean architecture meets tactile craft"
+              as="h2"
+              className="section-heading about__heading"
+            />
+
+            <AboutGreeting pointerX={pointerMotionX} pointerY={pointerMotionY} />
+
+            <div className="about__prose">
+              <p>{profile.bio}</p>
+              <p>{profile.philosophy}</p>
+            </div>
+
+            <div className="about__ledger">
+              {profile.education.map((edu) => (
+                <div key={edu.institution} className="about__ledger-item">
+                  <h3 className="about__ledger-title">Education</h3>
+                  <p className="about__ledger-primary">{edu.degree}</p>
+                  <p className="about__ledger-meta tabular-nums">
+                    {edu.institution} · {edu.year}
+                    {edu.gpa ? ` · GPA ${edu.gpa}` : ""}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="about__footer">
+              <Magnetic strength={0.2}>
+                <a
+                  href={profile.resumeUrl}
+                  download
+                  className="btn-outline"
+                  data-cursor="PDF"
+                >
+                  Download CV (PDF)
+                </a>
+              </Magnetic>
+            </div>
+          </motion.div>
+        </motion.div>
+      </div>
+    </section>
   );
 }

@@ -1,91 +1,158 @@
-import { useState, useRef } from "react";
-import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion";
-import { ParallaxSection } from "~/components/ParallaxSection";
-import { Container } from "~/components/Container";
+import { useMemo, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { SplitTextReveal } from "~/components/Motion/SplitTextReveal";
+import {
+  projects,
+  projectCategories,
+  type ProjectCategory,
+  type ProjectEntry,
+} from "~/data/projects";
 import { ProjectCard } from "./ProjectCard";
-import { projects, projectCategories, type ProjectCategory } from "~/data/projects";
-import { useInView } from "~/hooks/useInView";
-import { staggerContainer, fadeInUp } from "~/utils/motion";
+import { ProjectSpotlight } from "./ProjectSpotlight";
+import { easeOutExpo, revealUp, staggerSection, uiSpring } from "~/utils/motion";
 import "./Projects.css";
 
 export function Projects() {
-  const { ref, inView } = useInView({ threshold: 0.1, triggerOnce: true });
   const [filter, setFilter] = useState<ProjectCategory>("All");
-  const sectionRef = useRef<HTMLDivElement>(null);
+  const [spotlightId, setSpotlightId] = useState<string | null>(null);
+  const prefersReducedMotion = useReducedMotion() ?? false;
 
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start end", "end start"],
-  });
+  const filteredProjects = useMemo(
+    () =>
+      filter === "All"
+        ? projects
+        : projects.filter((project) => project.category === filter),
+    [filter]
+  );
 
-  // Heading parallax
-  const headingY = useTransform(scrollYProgress, [0, 1], ["25px", "-35px"]);
-  // Grid parallax: cards drift slightly
-  const gridY = useTransform(scrollYProgress, [0, 1], ["20px", "-20px"]);
+  const featuredProjects = filteredProjects.filter((p) => p.featured);
+  const archiveProjects = filteredProjects.filter((p) => !p.featured);
 
-  const filteredProjects =
-    filter === "All"
-      ? projects
-      : projects.filter((p) => p.category === filter);
+  const spotlightIndex = spotlightId
+    ? filteredProjects.findIndex((p) => p.id === spotlightId)
+    : -1;
+  const activeSpotlight: ProjectEntry | null =
+    spotlightIndex >= 0 ? filteredProjects[spotlightIndex] : null;
+
+  const handleInspect = (project: ProjectEntry) => {
+    setSpotlightId(project.id);
+  };
+
+  const handlePrev = () => {
+    if (filteredProjects.length === 0) return;
+    const nextIdx =
+      (spotlightIndex - 1 + filteredProjects.length) % filteredProjects.length;
+    setSpotlightId(filteredProjects[nextIdx].id);
+  };
+
+  const handleNext = () => {
+    if (filteredProjects.length === 0) return;
+    const nextIdx = (spotlightIndex + 1) % filteredProjects.length;
+    setSpotlightId(filteredProjects[nextIdx].id);
+  };
 
   return (
-    <ParallaxSection id="projects" background="primary" showOrbs>
-      <Container>
-        <div ref={sectionRef}>
+    <section id="projects" className="section-shell section-shell--alt">
+      <div className="section-container">
+        <motion.div
+          className="projects__header"
+          variants={staggerSection}
+          initial={prefersReducedMotion ? false : "hidden"}
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.15 }}
+        >
+          <div>
+            <SplitTextReveal
+              text="Selected work shipped to production"
+              as="h2"
+              className="section-heading projects__heading"
+            />
+            <motion.p className="projects__subtitle" variants={revealUp}>
+              From App Store and Google Play social platforms to full-stack web marketplaces and AI-integrated tools.
+            </motion.p>
+          </div>
+
           <motion.div
-            ref={ref}
-            className="projects"
-            variants={staggerContainer}
-            initial="hidden"
-            animate={inView ? "visible" : "hidden"}
+            className="projects__tabs"
+            role="tablist"
+            aria-label="Filter projects by platform"
+            variants={revealUp}
           >
-            <motion.div style={{ y: headingY }}>
-              <motion.p className="projects__label" variants={fadeInUp}>
-                Featured Work
-              </motion.p>
-
-              <motion.h2 className="projects__heading" variants={fadeInUp}>
-                Projects
-              </motion.h2>
-
-              <motion.p className="projects__subtitle" variants={fadeInUp}>
-                A selection of projects I've built — from mobile apps to full-stack platforms.
-              </motion.p>
-            </motion.div>
-
-            {/* Category Filter */}
-            <motion.div className="projects__filters" variants={fadeInUp}>
-              {projectCategories.map((cat) => (
+            {projectCategories.map((cat) => {
+              const selected = filter === cat;
+              return (
                 <button
                   key={cat}
-                  className={`projects__filter-btn ${filter === cat ? "projects__filter-btn--active" : ""}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  className={`projects__tab ${selected ? "projects__tab--active" : ""}`}
                   onClick={() => setFilter(cat)}
                 >
-                  {cat}
+                  {selected && (
+                    <motion.span
+                      layoutId="projectTabPill"
+                      className="projects__tab-pill"
+                      transition={uiSpring}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="projects__tab-label">{cat}</span>
                 </button>
-              ))}
-            </motion.div>
+              );
+            })}
           </motion.div>
+        </motion.div>
 
-          {/* Project Grid with scroll parallax */}
-          <motion.div className="projects__grid" style={{ y: gridY }}>
-            <AnimatePresence mode="popLayout">
-              {filteredProjects.map((project, index) => (
-                <motion.div
-                  key={project.id}
-                  initial={{ opacity: 0, scale: 0.9, y: 30 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.9, y: -10 }}
-                  transition={{ duration: 0.4, delay: index * 0.06 }}
-                  layout
-                >
-                  <ProjectCard project={project} />
-                </motion.div>
-              ))}
-            </AnimatePresence>
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={filter}
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+            transition={{ duration: 0.28, ease: easeOutExpo }}
+          >
+            {featuredProjects.length > 0 && (
+              <div className="projects__showcase">
+                {featuredProjects.map((project, index) => (
+                  <ProjectCard
+                    key={project.id}
+                    project={project}
+                    variant="featured"
+                    reversed={index % 2 === 1}
+                    onInspect={handleInspect}
+                  />
+                ))}
+              </div>
+            )}
+
+            {archiveProjects.length > 0 && (
+              <div className="projects__archive">
+                <h3 className="projects__archive-heading">Additional Builds</h3>
+                <div className="projects__archive-grid">
+                  {archiveProjects.map((project) => (
+                    <ProjectCard
+                      key={project.id}
+                      project={project}
+                      variant="compact"
+                      onInspect={handleInspect}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
           </motion.div>
-        </div>
-      </Container>
-    </ParallaxSection>
+        </AnimatePresence>
+      </div>
+
+      <ProjectSpotlight
+        project={activeSpotlight}
+        onClose={() => setSpotlightId(null)}
+        onPrev={handlePrev}
+        onNext={handleNext}
+        currentIndex={spotlightIndex}
+        totalCount={filteredProjects.length}
+      />
+    </section>
   );
 }
