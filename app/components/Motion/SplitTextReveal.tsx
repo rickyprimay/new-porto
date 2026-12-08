@@ -33,6 +33,7 @@ export function SplitTextReveal({
             display: "inline-block",
             overflow: "hidden",
             verticalAlign: "bottom",
+            maxWidth: "100%",
             marginRight: index < words.length - 1 ? "0.26em" : 0,
           }}
         >

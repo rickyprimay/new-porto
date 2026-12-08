@@ -32,11 +32,11 @@
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
 
   /* Hero & Brand exempt from 3-size body discipline */
-  --text-hero: clamp(2.85rem, 6.8vw, 6.5rem);
+  --text-hero: clamp(1.95rem, 6.8vw, 6.5rem);
   --text-brand: 1.125rem;
 
   /* Strict 3-size body scale */
-  --text-heading: clamp(1.875rem, 3.4vw, 3rem);
+  --text-heading: clamp(1.5rem, 3.4vw, 3rem);
   --text-body: 1.0625rem;
   --text-sm: 0.875rem;
 
